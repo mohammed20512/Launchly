@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launchly</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root {
+    --bg: #f2f5f1; --card: #ffffff; --text: #18241d; --muted: #5d6b62;
+    --green: #0b6b4f; --green-soft: #dcefe6; --red: #b3261e; --red-soft: #fbe3e1;
+    --gold: #f2b705; --line: #d5ddd7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101a15; --card: #18261f; --text: #eaf2ed; --muted: #a2b3a9;
+      --green: #4cc79b; --green-soft: #17372b; --red: #ff8a80; --red-soft: #3b1d1b;
+      --gold: #f2b705; --line: #2c4036;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 2rem; line-height: 1.15; margin: 8px 0 6px; letter-spacing: -0.5px; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  .langs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .langs button { flex: 1; padding: 10px; border-radius: 10px; border: 2px solid var(--line);
+    background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+  .langs button[aria-pressed="true"] { border-color: var(--green); background: var(--green-soft); font-weight: 700; }
+  textarea { width: 100%; min-height: 130px; padding: 14px; border-radius: 12px; border: 2px solid var(--line);
+    background: var(--card); color: var(--text); font: inherit; resize: vertical; }
+  textarea:focus, button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .go { width: 100%; margin-top: 12px; padding: 16px; border: 0; border-radius: 12px;
+    background: var(--green); color: #fff; font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+  .go:disabled { opacity: .6; cursor: wait; }
+  #status { margin: 18px 0; color: var(--muted); min-height: 1.5em; }
+  .verdict { border-radius: 14px; padding: 16px 18px; margin: 16px 0; }
+  .verdict.yes { background: var(--green-soft); border: 2px solid var(--green); }
+  .verdict.no { background: var(--red-soft); border: 2px solid var(--red); }
+  .verdict h2 { margin: 0 0 6px; font-size: 1.25rem; }
+  .verdict ul { margin: 8px 0 0; padding-left: 20px; }
+  iframe { width: 100%; height: 520px; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
+  .dl { margin-top: 10px; padding: 12px 16px; border-radius: 10px; border: 2px solid var(--green);
+    background: transparent; color: var(--green); font: inherit; font-weight: 700; cursor: pointer; }
+  .team { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
+  .bella { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0 0 16px; }
+  .bella strong { color: var(--green); }
+  .bella p { margin: 6px 0; }
+  .m.you { color: var(--muted); }
+  .ask { display: flex; gap: 8px; margin-top: 10px; }
+  .ask input { flex: 1; min-width: 0; padding: 12px; border-radius: 10px; border: 2px solid var(--line);
+    background: var(--bg); color: var(--text); font: inherit; }
+  .ask button { padding: 12px 16px; border: 0; border-radius: 10px; background: var(--green); color: #fff;
+    font: inherit; font-weight: 700; cursor: pointer; }
+  .ask input:focus, .ask button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .who { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); margin: 0 0 12px; }
+  .link { background: none; border: 0; color: var(--green); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
+  #login { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 18px; }
+  #loginErr { color: var(--red); margin: 10px 0 0; }
+  #liveLink { color: var(--green); font-weight: 700; word-break: break-all; }
+  #launchMsg { color: var(--muted); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p class="sub" id="sub"></p>
+
+  <div class="langs" role="group" aria-label="Language">
+    <button data-l="en">English</button>
+    <button data-l="pcm">Pidgin</button>
+    <button data-l="ha">Hausa</button>
+  </div>
+
+  <section id="login">
+    <p id="loginText"></p>
+    <div id="gbtn"></div>
+    <p id="loginErr" role="alert"></p>
+  </section>
+
+  <div id="app" hidden>
+  <p class="who"><span id="who"></span> <button class="link" id="logout"></button></p>
+  <textarea id="desc"></textarea>
+  <button class="go" id="go"></button>
+  <div id="status" role="status"></div>
+
+  <div id="result" hidden>
+    <div class="verdict" id="verdict">
+      <h2 id="vtitle"></h2>
+      <div id="vtext"></div>
+      <ul id="vlist"></ul>
+    </div>
+    <p class="team" id="team"></p>
+    <div class="bella">
+      <strong>Bella</strong>
+      <p id="bmsg"></p>
+      <div id="chat"></div>
+      <div class="ask">
+        <input id="q" type="text" maxlength="500">
+        <button id="send"></button>
+      </div>
+    </div>
+    <iframe id="preview" sandbox="allow-scripts" title="App preview"></iframe>
+    <button class="dl" id="dl"></button>
+    <div id="launch" hidden>
+      <button class="go" id="launchBtn"></button>
+      <p id="launchMsg" role="status"></p>
+      <p id="liveBox" hidden><a id="liveLink" target="_blank" rel="noopener"></a> <button class="link" id="copyBtn"></button></p>
+    </div>
+  </div>
+  </div>
+</main>
+
+<script>
+var T = {
+  en: {
+    title: "Launchly",
+    sub: "Tell us what your app should do. We build it, test it, and fix it.",
+    ph: "Example: I want an app for my boutique where people can see clothes, buy clothes, and pay by bank transfer.",
+    go: "Build my app",
+    working: "Building and checking your app. This can take a minute...",
+    yes: "Yes, this app will work for you.",
+    yesText: "All your features are in. You can launch it.",
+    no: "No, this app is not ready yet.",
+    noText: "We tried to fix it, but these problems remain:",
+    fixed: "Fixed automatically: ",
+    dl: "Download app",
+    ask: "Ask Bella anything about your app",
+    send: "Ask",
+    team: "5 AIs worked on this: Planner, Builder, Tester, Fixer and Bella.",
+    launch: "Launch live on Vercel",
+    launching: "Publishing your app. Wait small...",
+    live: "Your app is live:",
+    copy: "Copy link",
+    copied: "Copied",
+    login: "Log in with your Gmail to start.",
+    logout: "Log out",
+    err: "Something went wrong: "
+  },
+  pcm: {
+    title: "Launchly",
+    sub: "Tell us wetin your app go do. We go build am, test am, and fix am.",
+    ph: "Example: I want app for my boutique, wey people fit see clothes, buy clothes, pay with transfer.",
+    go: "Build my app",
+    working: "We dey build and check your app. E fit take small time...",
+    yes: "Yes, this app go work for you.",
+    yesText: "All wetin you ask for dey inside. You fit launch am.",
+    no: "No, this app never ready.",
+    noText: "We try fix am, but these problems still dey:",
+    fixed: "We don fix am by ourselves: ",
+    dl: "Download app",
+    ask: "Ask Bella anything about your app",
+    send: "Ask",
+    team: "5 AI dey work for you: Planner, Builder, Tester, Fixer and Bella.",
+    launch: "Launch live on Vercel",
+    launching: "We dey publish your app. Wait small...",
+    live: "Your app don dey live:",
+    copy: "Copy link",
+    copied: "Copied",
+    login: "Log in with your Gmail make we start.",
+    logout: "Log out",
+    err: "Wahala dey: "
+  },
+  ha: {
+    title: "Launchly",
+    sub: "Gaya mana abin da app dinka zai yi. Za mu gina shi, mu gwada shi, mu gyara shi.",
+    ph: "Misali: Ina son app na boutique dina, inda mutane za su ga kaya, su saya, su biya ta transfer.",
+    go: "Gina app dina",
+    working: "Muna ginawa da dubawa. Zai dauki 'yan lokaci...",
+    yes: "Eh, wannan app zai yi aiki.",
+    yesText: "Duk abubuwan da ka nema suna ciki. Za ka iya kaddamar da shi.",
+    no: "A'a, wannan app bai kammala ba tukuna.",
+    noText: "Mun yi kokarin gyarawa, amma wadannan matsalolin sun rage:",
+    fixed: "An gyara kai tsaye: ",
+    dl: "Sauke app",
+    ask: "Tambayi Bella game da app dinka",
+    send: "Tambaya",
+    team: "AI guda 5 sun yi aiki: Planner, Builder, Tester, Fixer da Bella.",
+    launch: "Kaddamar da shi a Vercel",
+    launching: "Muna wallafa app dinka. Jira kadan...",
+    live: "App dinka yana nan kai tsaye:",
+    copy: "Kwafi link",
+    copied: "An kwafa",
+    login: "Shiga da Gmail dinka domin farawa.",
+    logout: "Fita",
+    err: "An samu matsala: "
+  }
+};
+
+var lang = "pcm";
+var lastHtml = "";
+var ctx = { description: "", works: false, problems: [] };
+var chatHistory = [];
+var $ = function (id) { return document.getElementById(id); };
+
+function applyLang() {
+  var t = T[lang];
+  document.documentElement.lang = lang === "ha" ? "ha" : "en";
+  $("title").textContent = t.title;
+  $("sub").textContent = t.sub;
+  $("desc").placeholder = t.ph;
+  $("go").textContent = t.go;
+  $("dl").textContent = t.dl;
+  $("q").placeholder = t.ask;
+  $("send").textContent = t.send;
+  $("team").textContent = t.team;
+  $("loginText").textContent = t.login;
+  $("logout").textContent = t.logout;
+  $("launchBtn").textContent = t.launch;
+  $("copyBtn").textContent = t.copy;
+  document.querySelectorAll(".langs button").forEach(function (b) {
+    b.setAttribute("aria-pressed", String(b.dataset.l === lang));
+  });
+}
+
+document.querySelectorAll(".langs button").forEach(function (b) {
+  b.addEventListener("click", function () { lang = b.dataset.l; applyLang(); });
+});
+
+$("go").addEventListener("click", async function () {
+  var description = $("desc").value.trim();
+  if (!description) { $("desc").focus(); return; }
+  var t = T[lang];
+  $("go").disabled = true;
+  $("result").hidden = true;
+  $("status").textContent = t.working;
+  try {
+    var r = await fetch("/api?r=make", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description: description, lang: lang })
+    });
+    var data = await r.json();
+    if (r.status === 401) showLogin();
+    if (!r.ok) throw new Error(data.error || r.status);
+    lastHtml = data.html;
+    $("verdict").className = "verdict " + (data.works ? "yes" : "no");
+    $("vtitle").textContent = (data.works ? "✅ " : "❌ ") + (data.works ? t.yes : t.no);
+    var text = data.works ? t.yesText : t.noText;
+    if (data.fixes > 0 && data.works) text += " " + t.fixed + data.fixes + "x";
+    $("vtext").textContent = text;
+    var list = $("vlist");
+    list.innerHTML = "";
+    data.problems.forEach(function (p) {
+      var li = document.createElement("li");
+      li.textContent = p;
+      list.appendChild(li);
+    });
+    ctx = { description: description, works: data.works, problems: data.problems };
+    chatHistory = [];
+    $("chat").innerHTML = "";
+    $("bmsg").textContent = data.message;
+    deployToken = data.deployToken || "";
+    $("launch").hidden = !(data.works && deployToken);
+    $("liveBox").hidden = true;
+    $("launchMsg").textContent = "";
+    $("preview").srcdoc = data.html;
+    $("result").hidden = false;
+    $("status").textContent = "";
+  } catch (e) {
+    $("status").textContent = t.err + e.message;
+  } finally {
+    $("go").disabled = false;
+  }
+});
+
+$("dl").addEventListener("click", function () {
+  var blob = new Blob([lastHtml], { type: "text/html" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "my-app.html";
+  a.click();
+});
+
+function addMsg(who, text) {
+  var p = document.createElement("p");
+  p.className = "m " + who;
+  p.textContent = (who === "bella" ? "Bella: " : "") + text;
+  $("chat").appendChild(p);
+}
+
+async function askBella() {
+  var q = $("q").value.trim();
+  if (!q) return;
+  addMsg("you", q);
+  $("q").value = "";
+  $("send").disabled = true;
+  try {
+    var r = await fetch("/api?r=bella", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        lang: lang, description: ctx.description, works: ctx.works,
+        problems: ctx.problems, history: chatHistory, message: q
+      })
+    });
+    var d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    addMsg("bella", d.reply);
+    chatHistory.push({ role: "user", content: q }, { role: "assistant", content: d.reply });
+  } catch (e) {
+    addMsg("bella", T[lang].err + e.message);
+  } finally {
+    $("send").disabled = false;
+  }
+}
+$("send").addEventListener("click", askBella);
+$("q").addEventListener("keydown", function (e) { if (e.key === "Enter") askBella(); });
+
+var GOOGLE_CLIENT_ID = "";
+var deployToken = "";
+
+function showApp(user) {
+  $("login").hidden = true;
+  $("app").hidden = false;
+  $("who").textContent = user.name;
+}
+
+function showLogin() {
+  $("app").hidden = true;
+  $("result").hidden = true;
+  $("login").hidden = false;
+}
+
+async function onGoogle(resp) {
+  $("loginErr").textContent = "";
+  try {
+    var r = await fetch("/api?r=login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential: resp.credential })
+    });
+    var d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    showApp(d);
+  } catch (e) {
+    $("loginErr").textContent = T[lang].err + e.message;
+  }
+}
+
+async function initGoogle() {
+  if (!GOOGLE_CLIENT_ID) {
+    try {
+      var c = await fetch("/api?r=config");
+      GOOGLE_CLIENT_ID = (await c.json()).clientId || "";
+    } catch (e) {}
+    if (!GOOGLE_CLIENT_ID) { $("loginErr").textContent = T[lang].err + "Google login is not set up."; return; }
+  }
+  if (!window.google || !google.accounts) { setTimeout(initGoogle, 200); return; }
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogle });
+  google.accounts.id.renderButton($("gbtn"), { theme: "outline", size: "large", text: "continue_with", width: 280 });
+}
+
+$("logout").addEventListener("click", async function () {
+  await fetch("/api?r=logout", { method: "POST" });
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+  showLogin();
+});
+
+$("launchBtn").addEventListener("click", async function () {
+  var t = T[lang];
+  $("launchBtn").disabled = true;
+  $("liveBox").hidden = true;
+  $("launchMsg").textContent = t.launching;
+  try {
+    var r = await fetch("/api?r=deploy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ html: lastHtml, token: deployToken })
+    });
+    var d = await r.json();
+    if (r.status === 401) showLogin();
+    if (!r.ok) throw new Error(d.error || r.status);
+    $("liveLink").href = d.url;
+    $("liveLink").textContent = d.url;
+    $("liveBox").hidden = false;
+    $("launchMsg").textContent = t.live;
+  } catch (e) {
+    $("launchMsg").textContent = t.err + e.message;
+  } finally {
+    $("launchBtn").disabled = false;
+  }
+});
+
+$("copyBtn").addEventListener("click", function () {
+  navigator.clipboard.writeText($("liveLink").href).then(function () {
+    $("copyBtn").textContent = T[lang].copied;
+    setTimeout(function () { $("copyBtn").textContent = T[lang].copy; }, 1500);
+  });
+});
+
+applyLang();
+fetch("/api?r=me")
+  .then(function (r) { return r.ok ? r.json() : null; })
+  .then(function (u) { if (u) showApp(u); });
+initGoogle();
+</script>
+</body>
+</html>
